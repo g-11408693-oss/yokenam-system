@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJKC YOKE NAM 课外活动综合管理系统 / Sistem Kokurikulum</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px;}
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 min-h-screen pb-12 antialiased transition-colors duration-300" id="mainBody">
+
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex flex-col items-center justify-center">
+    <div class="bg-white p-5 rounded-xl shadow-xl flex flex-col items-center border border-slate-100" id="loadingBox">
+      <svg class="animate-spin h-10 w-10 text-indigo-600 mb-2" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      <p class="text-xs font-semibold text-slate-700" id="loadingText">正在处理中 / Sedang diproses...</p>
+    </div>
+  </div>
+
+  <header class="bg-slate-800 text-white shadow-md sticky top-0 z-40 border-b border-slate-700">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>
+        <h1 class="text-base font-bold tracking-wide">SJKC YOKE NAM 课外活动系统</h1>
+        <p class="text-[10px] text-slate-400">Sistem Pengurusan Kokurikulum</p>
+      </div>
+      
+      <div class="bg-slate-900/60 p-1 rounded-xl flex gap-1 text-xs font-semibold w-full sm:w-auto justify-center items-center">
+        <button onclick="switchTab('dianming')" id="tabBtn_dianming" class="px-4 py-2 rounded-lg bg-white text-slate-900 shadow transition-all cursor-pointer flex items-center gap-1 font-bold">
+          📝 日常点名 / Kehadiran
+        </button>
+        
+        <button onclick="switchTab('position')" id="tabBtn_position" class="px-4 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/50 active:bg-slate-700 transition-all cursor-pointer flex items-center gap-1">
+          👑 职位管理 / Jawatan
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+
+    <div id="panel_dianming" class="block space-y-6 max-w-4xl mx-auto animate-fade-in">
+      
+      <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <h2 class="text-xs font-bold uppercase text-slate-400 mb-4">⚡ 筛选条件与名册调取 / Tapisan Jadual & Senarai Murid</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">活动日期 / Tarikh Aktiviti</label>
+            <input type="date" id="datePerjumpaan" onchange="onDateChanged()" class="w-full text-xs border rounded-xl p-2.5">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">匹配周数 (自动) / Minggu Aktiviti (Automatik)</label>
+            <input type="text" id="weekKeyDisplay" readonly class="w-full text-xs bg-slate-50 border rounded-xl p-2.5 font-bold text-slate-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">活动大类 / Kategori Aktiviti</label>
+            <select id="categoryKey" onchange="onCategoryChanged()" class="w-full text-xs border rounded-xl p-2.5 bg-white">
+              <option value="">-- 请选择大类 / Pilih Kategori --</option>
+              <option value="uniform">Uniform (制服团体 / Unit Beruniform)</option>
+              <option value="club">Club (学术社团 / Kelab & Persatuan)</option>
+              <option value="sport">Sport (体育运动 / Sukan & Permainan)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">活动单元团体 / Unit Kokurikulum</label>
+            <select id="unitKey" onchange="onUnitChanged()" class="w-full text-xs border rounded-xl p-2.5 bg-white" disabled>
+              <option value="">-- 请先选大类 / Sila Pilih Kategori --</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">点名老师 / Guru Bertugas</label>
+            <select id="recorderName" class="w-full text-xs border rounded-xl p-2.5 bg-white" disabled>
+              <option value="">-- 请先选团体 / Sila Pilih Unit --</option>
+            </select>
+          </div>
+        </div>
+        <div class="mt-4 flex justify-end">
+          <button onclick="loadStudentRollCallList()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow cursor-pointer">🔍 生成学生名单 / Janakan Senarai Murid</button>
+        </div>
+      </section>
+
+      <section id="rollCallSection" class="hidden bg-white rounded-2xl shadow-sm border overflow-hidden">
+        <div class="p-4 bg-slate-50 flex justify-between items-center border-b flex-wrap gap-2">
+          <h3 class="text-xs font-bold text-slate-700">
+            共计 / Jumlah: <span id="studentCount" class="text-indigo-600 font-extrabold text-sm">0</span> 人 / Orang
+          </h3>
+          <div id="rollCallStatusBadgeContainer"></div>
+        </div>
+        <div class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto custom-scrollbar" id="studentContainer"></div>
+        <div class="p-4 bg-slate-50 border-t border-slate-200">
+          <button onclick="submitAttendanceToServer()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-3 rounded-xl shadow transition cursor-pointer">
+            🚀 确认无误，打包上传总账 / Sahkan & Simpan Kehadiran
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div id="panel_position" class="hidden space-y-6 max-w-4xl mx-auto animate-fade-in">
+      
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-xl">
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-indigo-400 tracking-widest uppercase">👑 ADMINISTRATIVE / PENGURUSAN JAWATANKUASA UTAMA</div>
+          <h1 class="text-2xl font-black text-white tracking-tight">课外活动职位填报中心</h1>
+          <h2 class="text-sm font-bold text-slate-400">Pusat Pendaftaran Jawatan Kokurikulum</h2>
+          <p class="text-xs text-slate-500 mt-1">请选择大类、活动与年级，直接为核心职位指派 student。未指派的职位将保持原样，系统不会自动填写普通会员。</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-xl space-y-4">
+        <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+          <span class="h-2 w-2 rounded-full bg-indigo-500"></span> 
+          1. 请选择填报范围 / Sila Pilih Skop Pengurusan
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-2 uppercase tracking-wider">核心组别大类 / Kategori</label>
+            <select id="category" onchange="onCategoryChange()" class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-4 py-3 text-xs font-semibold text-slate-200 outline-none transition-colors">
+              <option value="">-- 请选择组别 / Sila Pilih --</option>
+              <option value="uniform">Uniform 制服团体</option>
+              <option value="club">Club 学会/俱乐部</option>
+              <option value="sport">Sport 运动队/球类</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-2 uppercase tracking-wider">具体活动单位 / Unit Aktiviti</label>
+            <select id="unit_name" class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-4 py-3 text-xs font-semibold text-slate-200 outline-none transition-colors">
+              <option value="">-- 请先选择大类 / Pilih Kategori Dahulu --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-400 mb-2 uppercase tracking-wider">目标填报年级 / Darjah</label>
+            <select id="grade" class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl px-4 py-3 text-xs font-semibold text-slate-200 outline-none transition-colors">
+              <option value="4">四年级 Tahun 4</option>
+              <option value="5">五年级 Tahun 5</option>
+              <option value="6">六年级 Tahun 6</option>
+            </select>
+          </div>
+        </div>
+        <div class="pt-2">
+          <button onclick="loadExecForm()" class="bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-bold text-xs py-3 px-6 rounded-xl transition-all shadow-lg flex items-center gap-1.5 cursor-pointer">
+            ⚡ 调取执委指派表 / Janji Borang Jawatankuasa
+          </button>
+        </div>
+      </div>
+
+      <div id="exec_form_container" class="hidden bg-slate-900 border border-slate-800 rounded-3xl shadow-xl overflow-hidden">
+        <div class="bg-slate-950 px-6 py-4 border-b border-slate-800 flex justify-between items-center">
+          <h3 id="form_title" class="text-xs font-bold text-indigo-400 uppercase tracking-wider">✍️ 执委指派表单 / Borang Pelantikan</h3>
+          <span class="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded font-mono font-bold">双语专填版 / Versi Dwibahasa</span>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 border-b border-slate-800/60 pb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">👑 主席 / Pengerusi</h4>
+              <p class="text-[11px] text-slate-500">负责主持该团体的核心 activity</p>
+            </div>
+            <div class="md:col-span-2">
+              <select id="sel_Pengerusi" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 focus:border-amber-500 text-amber-400 rounded-xl px-4 py-2.5 text-xs font-bold outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 border-b border-slate-800/60 pb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">👑 副主席 / Naib Pengerusi</h4>
+              <p class="text-[11px] text-slate-500">协助主席分担核心行政工作</p>
+            </div>
+            <div class="md:col-span-2">
+              <select id="sel_Naib_Pengerusi" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 focus:border-amber-500 text-amber-300 rounded-xl px-4 py-2.5 text-xs font-bold outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 border-b border-slate-800/60 pb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">✒️ 秘书 / Setiausaha</h4>
+              <p class="text-[11px] text-slate-500">负责会议记录与文字公函</p>
+            </div>
+            <div class="md:col-span-2">
+              <select id="sel_Setiausaha" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 focus:border-indigo-500 text-indigo-400 rounded-xl px-4 py-2.5 text-xs font-bold outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 border-b border-slate-800/60 pb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">✒️ 副秘书 / Penolong Setiausaha</h4>
+              <p class="text-[11px] text-slate-500">协助秘书处理文书工作</p>
+            </div>
+            <div class="md:col-span-2">
+              <select id="sel_P_Setiausaha" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 focus:border-indigo-400 text-indigo-300 rounded-xl px-4 py-2.5 text-xs font-bold outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 border-b border-slate-800/60 pb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">💰 财政 / Bendahari</h4>
+              <p class="text-[11px] text-slate-500">保管活动账目与财务流水</p>
+            </div>
+            <div class="md:col-span-2">
+              <select id="sel_Bendahari" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 focus:border-emerald-500 text-emerald-400 rounded-xl px-4 py-2.5 text-xs font-bold outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 items-center gap-4 border-b border-slate-800/60 pb-4">
+            <div>
+              <h4 class="text-sm font-bold text-white">💰 副财政 / Penolong Bendahari</h4>
+              <p class="text-[11px] text-slate-500">协助管理团体资金财务</p>
+            </div>
+            <div class="md:col-span-2">
+              <select id="sel_P_Bendahari" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 focus:border-emerald-400 text-emerald-300 rounded-xl px-4 py-2.5 text-xs font-bold outline-none"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            <div>
+              <h4 class="text-sm font-bold text-white">🎖️ 委员空位 / Ahli Jawatankuasa (AJK)</h4>
+              <p class="text-[11px] text-slate-500">提供最多5位年级委员位置</p>
+            </div>
+            <div class="md:col-span-2 space-y-2">
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-500 w-12 font-mono">AJK 1:</span><select id="sel_AJK_1" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 text-sky-400 rounded-xl px-4 py-2 text-xs font-bold outline-none"></select></div>
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-500 w-12 font-mono">AJK 2:</span><select id="sel_AJK_2" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 text-sky-400 rounded-xl px-4 py-2 text-xs font-bold outline-none"></select></div>
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-500 w-12 font-mono">AJK 3:</span><select id="sel_AJK_3" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 text-sky-400 rounded-xl px-4 py-2 text-xs font-bold outline-none"></select></div>
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-500 w-12 font-mono">AJK 4:</span><select id="sel_AJK_4" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 text-sky-400 rounded-xl px-4 py-2 text-xs font-bold outline-none"></select></div>
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-500 w-12 font-mono">AJK 5:</span><select id="sel_AJK_5" class="role-select w-full max-w-md bg-slate-950 border border-slate-800 text-sky-400 rounded-xl px-4 py-2 text-xs font-bold outline-none"></select></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 p-4 border-t border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <p class="text-[11px] text-slate-500">
+            💡 提示：留空代表维持不设定状态。系统绝不会强行覆盖或填写 `Ahli Biasa`。<br>
+            Nota: Biarkan kosong jika tiada pelantikan. Sistem tidak akan mengisi ahli biasa secara automatik.
+          </p>
+          <button onclick="submitCorePositions()" class="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black px-8 py-3 rounded-xl shadow-lg transition-all flex items-center justify-center text-xs cursor-pointer">
+            💾 确认并一键写回底册 / Sah dan Simpan Data
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // --- 全局变量配置 ---
+    let currentStudents = [];
+    let globalTeachersMap = {};
+    let cloudUnits = { uniform: [], club: [], sport: [] };
+    const allRoleFields = ["Pengerusi", "Naib_Pengerusi", "Setiausaha", "P_Setiausaha", "Bendahari", "P_Bendahari", "AJK_1", "AJK_2", "AJK_3", "AJK_4", "AJK_5"];
+
+    // --- 初始化入口 ---
+    document.addEventListener("DOMContentLoaded", function() {
+      // 1. 设置默认日期
+      document.getElementById("datePerjumpaan").value = new Date().toISOString().split('T')[0];
+      
+      // 2. 触发日期改变逻辑
+      onDateChanged();
+      
+      // 3. 去后台下载学校的团体名单（这个函数执行完后，会自动关闭 Loading）
+      fetchCloudUnitsData();
+      
+      // 4. 【核心保险线】如果上面的函数因为网络慢没能立刻关掉 Loading，
+      // 我们在基础框架加载完后，先强制关闭一次，确保老师能看到界面：
+      setTimeout(function() {
+        showLoading(false);
+      }, 500); // 0.5秒后自动拉开黑幕，露出准备好的排版
+    });
+
+    // --- SPA 选项卡标签无缝切换控权器 ---
+    function switchTab(tabId) {
+      const body = document.getElementById("mainBody");
+      const normalClass = "px-4 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-700/50 active:bg-slate-700 transition-all cursor-pointer flex items-center gap-1";
+      const activeClass = "px-4 py-2 rounded-lg bg-white text-slate-900 shadow transition-all cursor-pointer flex items-center gap-1 font-bold";
+      
+      document.getElementById('panel_dianming').classList.replace('block', 'hidden');
+      document.getElementById('panel_position').classList.replace('block', 'hidden');
+      document.getElementById('tabBtn_dianming').className = normalClass;
+      document.getElementById('tabBtn_position').className = normalClass;
+
+      document.getElementById('panel_' + tabId).classList.replace('hidden', 'block');
+      document.getElementById('tabBtn_' + tabId).className = activeClass;
+
+      if (tabId === 'position') {
+        body.className = "bg-slate-950 text-slate-100 min-h-screen pb-12 antialiased transition-colors duration-300 selection:bg-indigo-500 selection:text-white";
+      } else {
+        body.className = "bg-slate-100 text-slate-800 min-h-screen pb-12 antialiased transition-colors duration-300";
+      }
+    }
+
+    // --- 通用智能遮罩处理器 ---
+    function showLoading(isLoading, text = "") { 
+      const overlay = document.getElementById("loadingOverlay"); 
+      const box = document.getElementById("loadingBox");
+      if(text) document.getElementById("loadingText").innerText = text; 
+      
+      if (isLoading) {
+        if (document.getElementById("panel_position").classList.contains("block")) {
+          box.className = "bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-2xl flex flex-col items-center max-w-xs w-full text-center";
+          document.getElementById("loadingText").className = "text-xs font-bold text-slate-300 tracking-wider animate-pulse";
+        } else {
+          box.className = "bg-white p-5 rounded-xl shadow-xl flex flex-col items-center border border-slate-100";
+          document.getElementById("loadingText").className = "text-xs font-semibold text-slate-700";
+        }
+        overlay.classList.remove("hidden");
+      } else { 
+        overlay.classList.add("hidden"); 
+      } 
+    }
+
+    // ==================== 【板块 1：日常点名逻辑】 ====================
+    function onDateChanged() {
+      const d = document.getElementById("datePerjumpaan").value;
+      if(!d) return;
+      document.getElementById("weekKeyDisplay").value = "匹配中 / Memadankan...";
+      google.script.run.withSuccessHandler(function(res){
+        if(res.success) document.getElementById("weekKeyDisplay").value = res.weekKey;
+      }).getWeekKeyByDate(d);
+    }
+
+    function onCategoryChanged() {
+      const cat = document.getElementById("categoryKey").value;
+      const uSelect = document.getElementById("unitKey");
+      const rSelect = document.getElementById("recorderName");
+      
+      resetRollCall();
+      uSelect.innerHTML = '<option value="">-- 请选择单元团体 / Pilih Unit --</option>';
+      rSelect.innerHTML = '<option value="">-- 请先选择团体 / Sila Pilih Unit --</option>';
+      uSelect.disabled = rSelect.disabled = true;
+      if(!cat) return;
+
+      showLoading(true, "正加载团体数据...");
+      google.script.run.withSuccessHandler(function(res){
+        showLoading(false);
+        if(res.success) {
+          globalTeachersMap = res.teachersMap;
+          res.units.forEach(u => uSelect.add(new Option(u.name, u.key)));
+          uSelect.disabled = false;
+        }
+      }).getDynamicUnitsAndTeachers(cat);
+    }
+
+    function onUnitChanged() {
+      const unit = document.getElementById("unitKey").value;
+      const rSelect = document.getElementById("recorderName");
+      resetRollCall();
+      rSelect.innerHTML = '<option value="">-- 请选择点名老师 / Pilih Guru --</option>';
+      rSelect.disabled = true;
+      if(!unit || !globalTeachersMap[unit]) return;
+      globalTeachersMap[unit].forEach(t => rSelect.add(new Option(t, t)));
+      rSelect.disabled = false;
+    }
+
+    function resetRollCall() { 
+      document.getElementById("rollCallSection").classList.add("hidden"); 
+    }
+
+    // 🚀【核心升级改动点：生成学生名单时，智能提取状态字段并完美显示在同一排】
+    function loadStudentRollCallList() {
+      const cat = document.getElementById("categoryKey").value;
+      const unit = document.getElementById("unitKey").value;
+      const date = document.getElementById("datePerjumpaan").value;
+      if(!cat || !unit || !date) { alert("⚠️ 请确保活动日期、大类和活动单元已全部选择！"); return; }
+
+      showLoading(true, "正在提取学生名单...");
+      google.script.run.withSuccessHandler(function(res){
+        showLoading(false);
+        if(res.success){
+          currentStudents = res.data;
+          if(currentStudents.length === 0) { alert("⚠️ 提示：未找到该排课活跃学生。"); resetRollCall(); return; }
+          
+          // 1. 渲染学生总人数
+          document.getElementById("studentCount").innerText = currentStudents.length;
+          renderStudentList();
+          
+          // 2. 纯前端智能状态分析逻辑（100%安全，无后台依赖）
+          let alreadySubmitted = false;
+          for(let i = 0; i < currentStudents.length; i++) {
+            // 如果底层数据里有任何人是缺席（ponteng）或者记录了特定的缺席原因，或者已经被保存过了特定状态，则判定为已提交过
+            if(currentStudents[i].status === 'ponteng' || (currentStudents[i].reason && currentStudents[i].reason.trim() !== "")) {
+              alreadySubmitted = true;
+              break;
+            }
+          }
+
+          // 3. 动态将状态标签渲染到总人数的同一排右侧
+          const badgeContainer = document.getElementById("rollCallStatusBadgeContainer");
+          if (alreadySubmitted) {
+            badgeContainer.innerHTML = `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg shadow-xs">
+                <span class="h-2 w-2 rounded-full bg-emerald-600"></span>
+                已点名提交 / Telah Dihantar
+              </span>
+            `;
+          } else {
+            badgeContainer.innerHTML = `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider bg-rose-100 border border-rose-300 text-rose-800 rounded-lg shadow-xs animate-pulse">
+                <span class="h-2 w-2 rounded-full bg-rose-600 animate-ping"></span>
+                未点名 / Belum Ambil Kehadiran
+              </span>
+            `;
+          }
+
+          document.getElementById("rollCallSection").classList.remove("hidden");
+        } else { alert("拉取失败: " + res.msg); }
+      }).getStudentsByUnit(cat, unit, date);
+    }
+
+    function renderStudentList() {
+      const con = document.getElementById("studentContainer"); 
+      con.innerHTML = "";
+      
+      currentStudents.forEach(st => {
+        if(!st.status) st.status = "hadir";
+        if(!st.reason) st.reason = "";
+        
+        let remarksBadgeHtml = "";
+        if (st.remarks && st.remarks.toLowerCase() !== "none" && st.remarks.trim() !== "") {
+          remarksBadgeHtml = `<span class="inline-block ml-2 px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 rounded-sm">⚠️ 备注: ${st.remarks}</span>`;
+        }
+
+        const div = document.createElement("div");
+        div.className = "p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 border-b border-slate-100";
+        const selectClass = st.status === 'ponteng' ? 'block' : 'hidden';
+        
+        div.innerHTML = `
+          <div>
+            <div class="font-bold text-sm text-slate-900">
+              ${st.namaBm} 
+              <span class="text-xs text-slate-400">${st.nameCn || ''}</span>
+              ${remarksBadgeHtml} 
+            </div>
+            <div class="text-slate-400 text-xs mt-0.5">${st.studentId} | ${st.className}</div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <select id="reason_${st.studentId}" onchange="updateStudentReason('${st.studentId}')" class="${selectClass} text-xs border border-rose-300 rounded-lg p-1.5 bg-rose-50 text-rose-800 font-medium">
+              <option value="">-- 选择原因 / Pilih Sebab --</option>
+              <option value="Sakit" ${st.reason==='Sakit'?'selected':''}>生病 Sakit</option>
+              <option value="Wakil Sekolah" ${st.reason==='Wakil Sekolah'?'selected':''}>代表学校 Wakil Sekolah</option>
+              <option value="Cuti" ${st.reason==='Cuti'?'selected':''}>请假 Cuti</option>
+              <option value="Tanpa Sebab" ${st.reason==='Tanpa Sebab'?'selected':''}>无故缺席 Tanpa Sebab</option>
+            </select>
+            <div class="flex gap-1">
+              <button onclick="setSingleStatus('${st.studentId}','hadir')" id="bh_${st.studentId}" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition ${st.status==='hadir'?'bg-emerald-600 text-white border-emerald-600':'bg-white text-slate-600 hover:bg-slate-100'}">Hadir</button>
+              <button onclick="setSingleStatus('${st.studentId}','ponteng')" id="bp_${st.studentId}" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition ${st.status==='ponteng'?'bg-rose-600 text-white border-rose-600':'bg-white text-slate-600 hover:bg-slate-100'}">Ponteng</button>
+            </div>
+          </div>`;
+        con.appendChild(div);
+      });
+    }
+
+    function setSingleStatus(id, stat) {
+      const st = currentStudents.find(s => s.studentId === id); 
+      if(!st) return; 
+      
+      st.status = stat; 
+      if(stat === 'hadir') st.reason = ""; 
+      
+      document.getElementById('bh_'+id).className = stat==='hadir'
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold border bg-emerald-600 text-white border-emerald-600"
+        : "px-3 py-1.5 rounded-lg text-xs font-bold border bg-white text-slate-600 hover:bg-slate-100";
+        
+      document.getElementById('bp_'+id).className = stat==='ponteng'
+        ? "px-3 py-1.5 rounded-lg text-xs font-bold border bg-rose-600 text-white border-rose-600"
+        : "px-3 py-1.5 rounded-lg text-xs font-bold border bg-white text-slate-600 hover:bg-slate-100";
+      
+      const reasonSelect = document.getElementById('reason_'+id);
+      if(stat === 'ponteng') { 
+        reasonSelect.className = "block text-xs border border-rose-300 rounded-lg p-1.5 bg-rose-50 text-rose-800 font-medium";
+      } else { 
+        reasonSelect.className = "hidden text-xs border border-rose-300 rounded-lg p-1.5 bg-rose-50 text-rose-800 font-medium";
+      }
+    }
+
+    function updateStudentReason(id) { 
+      const st = currentStudents.find(s => s.studentId === id); 
+      if(st) st.reason = document.getElementById('reason_'+id).value; 
+    }
+
+    // 🚀【优化联动点：点击上传成功后，同一行的状态直接改变为“已提交”而不需要重新生成名单】
+    function submitAttendanceToServer() {
+      const r = document.getElementById("recorderName").value; 
+      if(!r) { alert("请选择点名老师！"); return; }
+      
+      let missingReason = false; 
+      const attMap = {}; 
+      const reasonMap = {}; 
+      
+      currentStudents.forEach(s => { 
+        attMap[s.studentId] = s.status; 
+        reasonMap[s.studentId] = s.reason || ""; 
+        if(s.status === 'ponteng' && !s.reason) missingReason = true; 
+      });
+      
+      if(missingReason) { alert("⚠️ 请为所有缺席的学生选择原因！"); return; }
+      
+      showLoading(true, "保存数据中...");
+      google.script.run.withSuccessHandler(function(res){ 
+        showLoading(false); 
+        if(res.success) { 
+          alert(res.msg); 
+          
+          // 联动修改：成功保存后立即把同一行里的标签状态改写为已提交
+          document.getElementById("rollCallStatusBadgeContainer").innerHTML = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg shadow-xs">
+              <span class="h-2 w-2 rounded-full bg-emerald-600"></span>
+              已点名提交 / Telah Dihantar
+            </span>
+          `;
+        } 
+      }).saveAttendanceLog({
+        datePerjumpaan: document.getElementById("datePerjumpaan").value, 
+        weekKey: document.getElementById("weekKeyDisplay").value, 
+        categoryKey: document.getElementById("categoryKey").value, 
+        unitKey: document.getElementById("unitKey").value, 
+        recorder: r, 
+        attendanceData: attMap, 
+        reasonData: reasonMap 
+      });
+    }
+
+    // ==================== 【板块 2：职位管理核心逻辑（全量无损恢复）】 ====================
+    function fetchCloudUnitsData() {
+      showLoading(true, "正在智能检索云端活动底册 / Memuat turun data kokurikulum...");
+      google.script.run.withSuccessHandler(function(result) {
+        cloudUnits = result;
+        showLoading(false);
+      }).getUniqueUnits();
+    }
+
+    function onCategoryChange() {
+      const cat = document.getElementById("category").value;
+      const unitSel = document.getElementById("unit_name");
+      unitSel.innerHTML = "";
+      if(!cat || !cloudUnits[cat] || cloudUnits[cat].length === 0) {
+        unitSel.innerHTML = '<option value="">-- 请先选择大类 / Pilih Kategori Dahulu --</option>';
+        return;
+      }
+      cloudUnits[cat].forEach(u => {
+        const opt = document.createElement("option");
+        opt.value = u; opt.innerText = u;
+        unitSel.appendChild(opt);
+      });
+    }
+
+    function loadExecForm() {
+      const cat = document.getElementById("category").value;
+      const unit = document.getElementById("unit_name").value;
+      const grade = document.getElementById("grade").value;
+      if(!cat || !unit || !grade) { alert("⚠️ 请完整选定管理范围！\nSila pilih kategori, unit dan darjah dengan lengkap!"); return; }
+      
+      showLoading(true, "正在极速检索学生名册 / Menapis maklumat murid...");
+      
+      google.script.run.withSuccessHandler(function(result) {
+        const candidates = result.candidates;
+        const execs = result.execs; 
+        
+        allRoleFields.forEach(role => {
+          const selectElement = document.getElementById(`sel_${role}`);
+          selectElement.innerHTML = '<option value="">-- 暂不指派 / 留空 (Tiada Pelantikan) --</option>';
+          
+          candidates.forEach(student => {
+            const opt = document.createElement("option");
+            opt.value = student.id;
+            opt.innerText = student.text;
+            selectElement.appendChild(opt);
+          });
+          
+          if(execs[role]) {
+            selectElement.value = execs[role];
+          }
+        });
+        
+        document.getElementById("form_title").innerText = `✍️ ${grade} - ${unit} 执委指派表单 / Borang Pelantikan Jawatankuasa`;
+        document.getElementById("exec_form_container").classList.remove("hidden");
+        showLoading(false);
+      })
+      .withFailureHandler(function(err) {
+        showLoading(false);
+        alert("❌ 提取名册失败 / Gagal memuatkan nama murid: " + err);
+      })
+      .getFilteredStudentsAndExecs(cat, unit, grade);
+    }
+
+    function submitCorePositions() {
+      const cat = document.getElementById("category").value;
+      const unit = document.getElementById("unit_name").value;
+      const grade = document.getElementById("grade").value;
+      
+      const payload = {};
+      allRoleFields.forEach(role => {
+        payload[role] = document.getElementById(`sel_${role}`).value;
+      });
+      
+      const chosenIds = [];
+      for (let role in payload) {
+        if (payload[role] !== "") {
+          chosenIds.push(payload[role]);
+        }
+      }
+      
+      const hasDuplicate = chosenIds.some((val, i) => chosenIds.indexOf(val) !== i);
+      if(hasDuplicate) {
+        alert("⚠️ 拒绝提交！同一位学生不能在【同一个活动团体】中身兼多职，请重新调整！\n\nAMARAN! Seorang murid tidak dibenarkan memegang dua jawatan dalam [UNIT YANG SAMA]. Sila betulkan.");
+        return;
+      }
+      
+      showLoading(true, "正在安全写入职位资料 / Menyimpan data jawatan...");
+      
+      google.script.run.withSuccessHandler(function(response) {
+        showLoading(false);
+        alert(response);
+        loadExecForm(); 
+      })
+      .withFailureHandler(function(err) {
+        showLoading(false);
+        alert("❌ 云端写入失败 / Gagal menyimpan ke awan: " + err);
+      })
+      .saveCorePositions(cat, unit, grade, payload);
+    }
+  </script>
+</body>
+</html>
